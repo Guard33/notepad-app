@@ -10,7 +10,7 @@ A full-stack e-commerce store for generative art posters: catalog, cart, checkou
 
 ![Demo: one-click demo account, add to cart, checkout, order confirmation, admin dashboard](docs/demo.gif)
 
-> The backend runs on Render's free tier, which sleeps after 15 minutes idle. The first request after that can take 30-60 seconds; the demo button says so while it waits.
+> The backend runs on Render's free tier, which sleeps after 15 minutes idle. The first request after that can take 30-60 seconds; a "waking up the server" notice shows while it waits.
 
 ## Features
 
@@ -101,21 +101,30 @@ flowchart LR
    ```
 4. Sign up with the email you put in `ADMIN_EMAILS` to get the **Admin** link.
 
+## Operations
+
+- **`GET /api/health`** pings MongoDB and returns `{ ok, db, dbPingMs, uptimeSeconds }`, or **503** when the database can't be reached. It exists because of a real outage: the free Atlas cluster auto-paused, its DNS record disappeared (`querySrv ENOTFOUND`), and the API crash-looped for months while the old health check still said "ok". An UptimeRobot monitor checks the API every 5 minutes, which also keeps Render and Atlas awake.
+- **Request logs:** every request gets an id (the `X-Request-Id` header) and one JSON log line with method, path, status and duration. A 500 returns the same id, so a user's error can be matched to its log line. Query strings aren't logged.
+- **Security headers** come from helmet: nosniff, HSTS, frame denial, and no `X-Powered-By`.
+- **Paging and sorting:** `GET /api/products` sorts in MongoDB (price sorts use each poster's cheapest size). It takes optional `limit` (at most 60) and `page`, and returns the total match count in `X-Total-Count`.
+
 ## Tests
 
 Every push and pull request runs three GitHub Actions jobs: API tests, frontend lint + build, and end-to-end tests. All of them use a throwaway in-memory MongoDB, never the real database.
 
-- **API (Vitest + Supertest), 37 tests** in `backend/test/`:
+- **API (Vitest + Supertest), 44 tests** in `backend/test/`:
   - **Pricing:** the server ignores client prices, shipping is $8 under $75 and free from $75, provincial tax including Quebec's rounding, duplicate cart lines merge, bad input gets a 400.
   - **Orders:** stock is taken atomically. Two shoppers racing for the last poster get exactly one 201 and one 409. A failed multi-line order puts back what it took. Demo orders don't use real stock.
   - **Permissions:** customers can't reach the admin API, the demo admin is read-only, roles come only from `ADMIN_EMAILS`, and customers can't read each other's orders.
   - **Admin:** cancelling restocks once and only once, product edits keep variant ids so carts survive, and the dashboard leaves cancelled orders out of revenue.
   - **Catalog sync:** seeds a fresh database and never overwrites admin edits.
-- **End-to-end (Playwright), 4 tests** in `frontend/e2e/`, running the real React app in Chromium against the real API:
+  - **Platform:** the health check returns 503 when the database is down. Security headers and request ids are sent. Internal errors stay hidden. Paging happens in the database.
+- **End-to-end (Playwright), 6 tests** in `frontend/e2e/`, running the real React app in Chromium against the real API:
   - A customer buys a poster and the stock goes down.
   - A bad postal code places no order.
   - The admin edits a price, adds a poster and ships an order.
   - The demo account can look at the admin but can't change it.
+  - A slow (sleeping) API shows the "waking up" notice, and a fast one never does.
 
 ```bash
 cd backend && npm test             # API tests

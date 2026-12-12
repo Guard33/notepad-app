@@ -2,6 +2,7 @@ import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
 import { Logo } from "./ui";
+import ServerWaking from "./ServerWaking";
 
 function CartIcon() {
   return (
@@ -64,6 +65,7 @@ export default function StoreShell() {
             </Link>
           </div>
         </div>
+        <ServerWaking />
         {user?.isDemo && (
           <div className="border-t border-border bg-warn-soft">
             <p className="mx-auto max-w-6xl px-4 py-2 text-sm text-warn-text">

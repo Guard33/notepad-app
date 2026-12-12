@@ -24,22 +24,42 @@ function summary(p) {
   };
 }
 
+// Every sort ends on _id so ties come back in a stable order, which paging needs.
 const SORTS = {
-  featured: { featured: -1, createdAt: 1 },
-  newest: { createdAt: -1 },
-  name: { name: 1 },
+  featured: { featured: -1, createdAt: 1, _id: 1 },
+  newest: { createdAt: -1, _id: 1 },
+  name: { name: 1, _id: 1 },
+  "price-asc": { fromPriceCents: 1, name: 1, _id: 1 },
+  "price-desc": { fromPriceCents: -1, name: 1, _id: 1 },
 };
+const MAX_PAGE_SIZE = 60;
 
+// Sorting (including by cheapest size) and paging both happen in MongoDB, so
+// the server never loads the whole catalog to sort it in JavaScript.
+// Without `limit` the whole filtered list comes back (the shop shows all of
+// it); with `limit` and `page`, one page plus the total in X-Total-Count.
 export async function listProducts(req, res) {
   const { q, collection, sort = "featured" } = req.query;
   const filter = { active: true };
   if (collection) filter.collectionName = String(collection);
   if (q) filter.$text = { $search: String(q) };
 
-  let products = (await Product.find(filter).sort(SORTS[sort] ?? SORTS.featured).lean()).map(summary);
-  if (sort === "price-asc") products.sort((a, b) => a.fromPriceCents - b.fromPriceCents);
-  if (sort === "price-desc") products.sort((a, b) => b.fromPriceCents - a.fromPriceCents);
-  res.json(products);
+  const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 0, 0), MAX_PAGE_SIZE);
+  const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+
+  const [result] = await Product.aggregate([
+    { $match: filter },
+    { $addFields: { fromPriceCents: { $min: "$variants.priceCents" } } },
+    { $sort: SORTS[sort] ?? SORTS.featured },
+    {
+      $facet: {
+        items: limit ? [{ $skip: (page - 1) * limit }, { $limit: limit }] : [{ $skip: 0 }],
+        total: [{ $count: "n" }],
+      },
+    },
+  ]);
+  res.set("X-Total-Count", String(result.total[0]?.n ?? 0));
+  res.json(result.items.map(summary));
 }
 
 export async function listCollections(_req, res) {
