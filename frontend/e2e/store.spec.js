@@ -146,3 +146,23 @@ test("the demo account can look at the admin but not change it", async ({ page }
   await page.getByRole("button", { name: "Exit demo" }).click();
   await expect(page.getByRole("link", { name: "Log in" })).toBeVisible();
 });
+
+test("a slow (sleeping) API shows the waking-up notice until it answers", async ({ page }) => {
+  // Hold the product list for 4.5 s, like a free-tier server waking up.
+  await page.route("**/api/products*", async (route) => {
+    await new Promise((r) => setTimeout(r, 4500));
+    await route.continue();
+  });
+  await page.goto("/shop");
+  const notice = page.getByRole("status").filter({ hasText: "Waking up the server" });
+  await expect(notice).toBeVisible({ timeout: 4000 });
+  await expect(notice).toBeHidden({ timeout: 10000 });
+  await expect(page.locator('a[href^="/p/"]').first()).toBeVisible();
+});
+
+test("a fast API never shows the notice", async ({ page }) => {
+  await page.goto("/shop");
+  await expect(page.locator('a[href^="/p/"]').first()).toBeVisible();
+  await page.waitForTimeout(3500);
+  await expect(page.getByText("Waking up the server")).toHaveCount(0);
+});
