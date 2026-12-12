@@ -1,5 +1,7 @@
 # Tidewater Prints
 
+[![CI](https://github.com/Guard33/notepad-app/actions/workflows/ci.yml/badge.svg)](https://github.com/Guard33/notepad-app/actions/workflows/ci.yml)
+
 A full-stack e-commerce store for generative art posters: catalog, cart, checkout with Canadian tax, order history, and an admin dashboard for stock, orders and sales. React + Express + MongoDB.
 
 **Live:** https://tidewater-prints.vercel.app. Click **Try a demo account** to shop, check out and look around the admin dashboard, no sign-up needed.
@@ -99,6 +101,29 @@ flowchart LR
    ```
 4. Sign up with the email you put in `ADMIN_EMAILS` to get the **Admin** link.
 
+## Tests
+
+Every push and pull request runs three GitHub Actions jobs: API tests, frontend lint + build, and end-to-end tests. All of them use a throwaway in-memory MongoDB, never the real database.
+
+- **API (Vitest + Supertest), 37 tests** in `backend/test/`:
+  - **Pricing:** the server ignores client prices, shipping is $8 under $75 and free from $75, provincial tax including Quebec's rounding, duplicate cart lines merge, bad input gets a 400.
+  - **Orders:** stock is taken atomically. Two shoppers racing for the last poster get exactly one 201 and one 409. A failed multi-line order puts back what it took. Demo orders don't use real stock.
+  - **Permissions:** customers can't reach the admin API, the demo admin is read-only, roles come only from `ADMIN_EMAILS`, and customers can't read each other's orders.
+  - **Admin:** cancelling restocks once and only once, product edits keep variant ids so carts survive, and the dashboard leaves cancelled orders out of revenue.
+  - **Catalog sync:** seeds a fresh database and never overwrites admin edits.
+- **End-to-end (Playwright), 4 tests** in `frontend/e2e/`, running the real React app in Chromium against the real API:
+  - A customer buys a poster and the stock goes down.
+  - A bad postal code places no order.
+  - The admin edits a price, adds a poster and ships an order.
+  - The demo account can look at the admin but can't change it.
+
+```bash
+cd backend && npm test             # API tests
+cd frontend && npm run test:e2e    # starts the API + Vite itself
+```
+
+The first run downloads a MongoDB binary (~750 MB, cached after that). For Playwright, run `npx playwright install chromium` once.
+
 ## Deploy
 
 - **Frontend → Vercel**: root directory `frontend`, preset "Vite", env var `VITE_API_URL=https://<render-app>.onrender.com/api`.
@@ -108,5 +133,4 @@ flowchart LR
 ## What's next
 
 - Real payments with Stripe Checkout in test mode (card details handled by Stripe, order confirmed by webhook).
-- Automated tests (Vitest + Supertest for pricing, stock and permissions; a Playwright run of the checkout) in GitHub Actions.
 - Moving the API onto Vercel functions to remove the cold start.
