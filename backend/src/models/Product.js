@@ -1,5 +1,8 @@
 import mongoose from "mongoose";
 
+// Drawing styles the storefront knows how to render (frontend Poster.jsx).
+export const STYLES = ["waves", "bauhaus", "sun", "contours", "lighthouse", "aurora", "ridges", "quilt"];
+
 // A purchasable size of a poster. Price and stock live per variant.
 const variantSchema = new mongoose.Schema({
   size: { type: String, required: true }, // "A4", "A3", "A2"
@@ -11,7 +14,7 @@ const variantSchema = new mongoose.Schema({
 // seed, palette) rather than an image file. The client renders it as SVG.
 const artSchema = new mongoose.Schema(
   {
-    style: { type: String, enum: ["waves", "bauhaus", "sun", "contours"], required: true },
+    style: { type: String, enum: STYLES, required: true },
     seed: { type: Number, required: true },
     palette: { type: [String], required: true },
   },

@@ -38,7 +38,7 @@ export default function Home() {
           <p className="text-sm font-medium tracking-wide text-[#9cbbe6] uppercase">Generative art prints</p>
           <h1 className="heading mt-3 text-5xl leading-[1.05] text-[#f3f0ea] md:text-6xl">Posters drawn by code, printed on paper.</h1>
           <p className="mt-5 max-w-md text-lg text-[#b9c3d6]">
-            Tides, sunsets and survey-map contours from the Atlantic coast, each one generated from a single number.
+            Tides, lighthouses, northern lights and patchwork quilts from the Atlantic coast, each one generated from a single number.
           </p>
           <div className="mt-8 flex flex-wrap items-start gap-3">
             <Link to="/shop" className="btn btn-lg border-transparent bg-[#eef2f8] text-[#0c1530] hover:bg-white">Shop all prints</Link>

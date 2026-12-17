@@ -8,6 +8,10 @@ const STYLES = [
   ["bauhaus", "Bauhaus grid"],
   ["sun", "Sunset"],
   ["contours", "Contours"],
+  ["lighthouse", "Lighthouse"],
+  ["aurora", "Northern lights"],
+  ["ridges", "Misty ridges"],
+  ["quilt", "Quilt"],
 ];
 
 const PALETTES = [
@@ -17,6 +21,9 @@ const PALETTES = [
   ["#14213d", "#fca311", "#e5e5e5", "#243b6b", "#000000"],
   ["#fefae0", "#dda15e", "#bc6c25", "#606c38", "#283618"],
   ["#f1faee", "#a8dadc", "#457b9d", "#1d3557", "#e63946"],
+  ["#0b132b", "#ffd166", "#1c2541", "#0a0f1f", "#e63946"],
+  ["#050a1f", "#2ef2a0", "#1fb5a8", "#7b5cff", "#02040c"],
+  ["#dbe9ee", "#a9c3cf", "#7b9aab", "#4f6d80", "#263e4f"],
 ];
 
 const newSeed = () => Math.floor(Math.random() * 10000);
