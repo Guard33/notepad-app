@@ -15,7 +15,7 @@ A full-stack e-commerce store for generative art posters: catalog, cart, checkou
 ## Features
 
 **Storefront**
-- 31 posters in 4 collections (Bauhaus, Contours, Sunsets, Tides), each **generated in code** from a seed and a palette and rendered as SVG. No image files.
+- 66 posters in 8 collections (Bauhaus, Contours, Highlands, Lighthouses, Northern Lights, Quilts, Sunsets, Tides), each **generated in code** from a seed and a palette and rendered as SVG. No image files.
 - Search, collection filters, and sorting, all kept in the URL so filtered views can be shared.
 - Product pages with A4 / A3 / A2 sizes, per-size price and stock, "only 2 left" and sold-out states.
 - Cart that works for guests (saved in the browser), with live server-side pricing.

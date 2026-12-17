@@ -166,7 +166,218 @@ function contours({ palette }, rand) {
   return shapes;
 }
 
-const STYLES = { waves, bauhaus, sun, contours };
+// Smooth 1-D noise: random heights every `step` units, cosine-interpolated.
+function noise1d(rand, length, step) {
+  const pts = Array.from({ length: Math.ceil(length / step) + 2 }, () => rand());
+  return (x) => {
+    const i = Math.floor(x / step);
+    const t = (1 - Math.cos(((x / step) - i) * Math.PI)) / 2;
+    return pts[i] * (1 - t) + pts[i + 1] * t;
+  };
+}
+
+// Palette: [sky, light, sea, land, tower]. The light colour is also the
+// tower's second stripe, the lamp and the beam.
+function lighthouse({ palette }, rand, uid) {
+  const [sky, light, sea, land, tower] = palette;
+  const horizon = ART.y + ART.h * (0.66 + rand() * 0.06);
+  const left = rand() < 0.5;
+  // Headland: a cliff rising out of the sea to a plateau the tower stands on.
+  const plateau = horizon - 9 - rand() * 6;
+  const edge = ART.w * (0.5 + rand() * 0.12);
+  const tx = left ? ART.x + edge * 0.45 : ART.x + ART.w - edge * 0.45;
+  const pts = [];
+  for (let i = 0; i <= 12; i++) {
+    const u = i / 12;
+    const x = left ? ART.x + u * edge : ART.x + ART.w - u * edge;
+    const drop = u > 0.72 ? ((u - 0.72) / 0.28) ** 1.6 * (horizon + 4 - plateau) : 0;
+    pts.push(`${f(x)} ${f(plateau + drop + rand() * 1.6)}`);
+  }
+  const outer = left ? ART.x : ART.x + ART.w;
+  const headland = `M${outer} ${ART.y + ART.h} L${outer} ${f(plateau)} L${pts.join(" L")} L${f(left ? ART.x + edge + 2 : ART.x + ART.w - edge - 2)} ${ART.y + ART.h} Z`;
+
+  // Tapered tower in alternating bands.
+  const towerH = 30 + rand() * 8;
+  const base = plateau + 0.5;
+  const top = base - towerH;
+  const halfW = (y) => 3 + 1.6 * ((y - top) / towerH);
+  const bands = 4 + Math.floor(rand() * 2);
+  const towerParts = [];
+  for (let b = 0; b < bands; b++) {
+    const y0 = top + (b / bands) * towerH;
+    const y1 = top + ((b + 1) / bands) * towerH;
+    towerParts.push(
+      <path key={`t${b}`} d={`M${f(tx - halfW(y0))} ${f(y0)} L${f(tx + halfW(y0))} ${f(y0)} L${f(tx + halfW(y1))} ${f(y1)} L${f(tx - halfW(y1))} ${f(y1)} Z`} fill={b % 2 ? light : tower} />
+    );
+  }
+  const lampY = top - 3.4;
+  const beamSide = left ? 1 : -1;
+  const far = left ? ART.x + ART.w + 4 : ART.x - 4;
+  const spread = 10 + rand() * 8;
+  const stars = [];
+  for (let i = 0; i < 26; i++) {
+    stars.push(<circle key={`s${i}`} cx={f(ART.x + rand() * ART.w)} cy={f(ART.y + rand() * (horizon - ART.y) * 0.7)} r={f(0.15 + rand() * 0.3)} fill={light} opacity={f(0.3 + rand() * 0.5)} />);
+  }
+  const glints = [];
+  for (let i = 0; i < 6; i++) {
+    const w = 6 + rand() * 18;
+    glints.push(<rect key={`g${i}`} x={f(ART.x + rand() * (ART.w - w))} y={f(horizon + 3 + i * 6 + rand() * 3)} width={f(w)} height="0.7" rx="0.35" fill={light} opacity="0.35" />);
+  }
+  return [
+    <defs key="defs">
+      <linearGradient id={`${uid}lsky`} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0.3" stopColor={light} stopOpacity="0" />
+        <stop offset="1" stopColor={light} stopOpacity="0.3" />
+      </linearGradient>
+      <linearGradient id={`${uid}beam`} x1={left ? 0 : 1} y1="0" x2={left ? 1 : 0} y2="0">
+        <stop offset="0" stopColor={light} stopOpacity="0.55" />
+        <stop offset="1" stopColor={light} stopOpacity="0" />
+      </linearGradient>
+    </defs>,
+    <rect key="sky0" x={ART.x} y={ART.y} width={ART.w} height={ART.h} fill={sky} />,
+    <rect key="sky" x={ART.x} y={ART.y} width={ART.w} height={f(horizon - ART.y)} fill={`url(#${uid}lsky)`} />,
+    ...stars,
+    <path key="beam" d={`M${f(tx)} ${f(lampY)} L${f(far)} ${f(lampY - spread)} L${f(far)} ${f(lampY + spread * 0.7)} Z`} fill={`url(#${uid}beam)`} />,
+    <path key="beam2" d={`M${f(tx)} ${f(lampY)} L${f(tx - beamSide * 14)} ${f(lampY - 3)} L${f(tx - beamSide * 14)} ${f(lampY + 2)} Z`} fill={light} opacity="0.25" />,
+    <rect key="sea" x={ART.x} y={f(horizon)} width={ART.w} height={f(ART.y + ART.h - horizon)} fill={sea} />,
+    ...glints,
+    <path key="land" d={headland} fill={land} />,
+    ...towerParts,
+    <rect key="gallery" x={f(tx - 4)} y={f(top - 1)} width="8" height="1.2" fill={land} />,
+    <rect key="lamp" x={f(tx - 2.4)} y={f(top - 5)} width="4.8" height="4" fill={light} />,
+    <rect key="frame" x={f(tx - 2.4)} y={f(top - 5)} width="4.8" height="4" fill="none" stroke={land} strokeWidth="0.4" />,
+    <path key="cap" d={`M${f(tx - 3.2)} ${f(top - 5)} L${f(tx)} ${f(top - 8.5)} L${f(tx + 3.2)} ${f(top - 5)} Z`} fill={tower} />,
+  ];
+}
+
+// Palette: [night sky, curtain 1, curtain 2, curtain 3, land].
+function aurora({ palette }, rand, uid) {
+  const [sky, ...rest] = palette;
+  const land = rest[rest.length - 1];
+  const curtains = rest.slice(0, -1);
+  const shapes = [<rect key="bg" x={ART.x} y={ART.y} width={ART.w} height={ART.h} fill={sky} />];
+  const defs = [];
+  for (let i = 0; i < 70; i++) {
+    shapes.push(<circle key={`s${i}`} cx={f(ART.x + rand() * ART.w)} cy={f(ART.y + rand() * ART.h * 0.75)} r={f(0.12 + rand() * 0.3)} fill="#ffffff" opacity={f(0.25 + rand() * 0.6)} />);
+  }
+  // Each curtain is a row of thin vertical strips hanging from a wavy line,
+  // each strip fading out towards the top, like the real thing.
+  curtains.forEach((color, c) => {
+    defs.push(
+      <linearGradient key={c} id={`${uid}au${c}`} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor={color} stopOpacity="0" />
+        <stop offset="0.75" stopColor={color} stopOpacity="0.5" />
+        <stop offset="1" stopColor={color} stopOpacity="0.85" />
+      </linearGradient>
+    );
+    const base = ART.y + ART.h * (0.32 + c * 0.11 + rand() * 0.06);
+    const amp = 6 + rand() * 9;
+    const freq = 0.03 + rand() * 0.04;
+    const phase = rand() * Math.PI * 2;
+    const height = noise1d(rand, ART.w, 9);
+    const fine = noise1d(rand, ART.w, 2.5);
+    for (let x = 0; x < ART.w; x += 1.1) {
+      const y = base + amp * Math.sin(freq * x + phase) + 3 * Math.sin(freq * 3.1 * x + phase * 2);
+      const h = 10 + height(x) * 30 + fine(x) * 8;
+      shapes.push(<rect key={`c${c}-${f(x)}`} x={f(ART.x + x)} y={f(y - h)} width="1.25" height={f(h)} fill={`url(#${uid}au${c})`} />);
+    }
+  });
+  // Spruce treeline on a low ridge.
+  const ground = ART.y + ART.h * 0.86;
+  const ridge = noise1d(rand, ART.w, 18);
+  let d = `M${ART.x} ${ART.y + ART.h}`;
+  for (let x = 0; x <= ART.w; x += 2) d += ` L${f(ART.x + x)} ${f(ground - ridge(x) * 6)}`;
+  d += ` L${ART.x + ART.w} ${ART.y + ART.h} Z`;
+  shapes.push(<path key="ridge" d={d} fill={land} />);
+  for (let x = -1; x < ART.w + 2; x += 1.6 + rand() * 2.2) {
+    const by = ground - ridge(Math.max(0, Math.min(ART.w, x))) * 6 + 1;
+    const h = 5 + rand() * 9;
+    const w = h * 0.32;
+    shapes.push(<path key={`tr${f(x)}`} d={`M${f(ART.x + x - w)} ${f(by)} L${f(ART.x + x)} ${f(by - h)} L${f(ART.x + x + w)} ${f(by)} Z`} fill={land} />);
+  }
+  return [<defs key="defs">{defs}</defs>, ...shapes];
+}
+
+// Palette: [sky, farthest ridge, ..., nearest ridge]. Mist settles between
+// the layers, so far hills fade into the sky.
+function ridges({ palette }, rand, uid) {
+  const [sky, ...layers] = palette;
+  const shapes = [
+    <defs key="defs">
+      <linearGradient id={`${uid}mist`} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor={sky} stopOpacity="0" />
+        <stop offset="1" stopColor={sky} stopOpacity="0.6" />
+      </linearGradient>
+    </defs>,
+    <rect key="bg" x={ART.x} y={ART.y} width={ART.w} height={ART.h} fill={sky} />,
+  ];
+  const r = 7 + rand() * 6;
+  shapes.push(<circle key="disk" cx={f(ART.x + ART.w * (0.2 + rand() * 0.6))} cy={f(ART.y + ART.h * (0.16 + rand() * 0.12))} r={f(r)} fill="#ffffff" opacity="0.4" />);
+  layers.forEach((color, i) => {
+    const top = ART.y + ART.h * (0.3 + (i / layers.length) * 0.5);
+    const big = noise1d(rand, ART.w, 22 - i * 3);
+    const small = noise1d(rand, ART.w, 5);
+    const height = 16 - i * 2;
+    let d = `M${ART.x} ${ART.y + ART.h}`;
+    for (let x = 0; x <= ART.w; x += 1) d += ` L${f(ART.x + x)} ${f(top - big(x) * height - small(x) * 2.2)}`;
+    d += ` L${ART.x + ART.w} ${ART.y + ART.h} Z`;
+    if (i > 0) shapes.push(<rect key={`m${i}`} x={ART.x} y={f(top - 18)} width={ART.w} height="22" fill={`url(#${uid}mist)`} />);
+    shapes.push(<path key={`r${i}`} d={d} fill={color} />);
+  });
+  return shapes;
+}
+
+// Patchwork of half-square triangles in one of several traditional layouts,
+// with a binding round the edge and dashed stitching.
+function quilt({ palette }, rand) {
+  const [bg, ...inks] = palette;
+  const cols = 6;
+  const pad = 4;
+  const size = (ART.w - pad * 2) / cols;
+  const rows = Math.floor((ART.h - pad * 2) / size);
+  const x0 = ART.x + pad;
+  const y0 = ART.y + (ART.h - rows * size) / 2;
+  const layout = Math.floor(rand() * 4);
+  const blockInk = {};
+  const inkFor = (r, c) => {
+    const key = layout === 3 ? `${r}-${c}` : `${r >> 1}-${c >> 1}`;
+    blockInk[key] ??= inks[Math.floor(rand() * inks.length)];
+    return blockInk[key];
+  };
+  // Which corner the coloured triangle sits in: 0 TL, 1 TR, 2 BR, 3 BL.
+  const corner = (r, c) => {
+    if (layout === 0) return [[2, 3], [1, 0]][r % 2][c % 2]; // diagonal stripes
+    if (layout === 1) return [[1, 2], [0, 3]][r % 2][c % 2]; // pinwheels
+    if (layout === 2) return (r + c) % 2 ? 0 : 2; // zigzag
+    return Math.floor(rand() * 4); // scrappy
+  };
+  const shapes = [
+    <rect key="bg" x={ART.x} y={ART.y} width={ART.w} height={ART.h} fill={inks[0]} />,
+    <rect key="top" x={f(x0)} y={f(y0)} width={f(cols * size)} height={f(rows * size)} fill={bg} />,
+  ];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x = x0 + c * size;
+      const y = y0 + r * size;
+      const s = size;
+      const tri = [
+        [[x, y], [x + s, y], [x, y + s]],
+        [[x, y], [x + s, y], [x + s, y + s]],
+        [[x + s, y], [x + s, y + s], [x, y + s]],
+        [[x, y], [x + s, y + s], [x, y + s]],
+      ][corner(r, c)];
+      shapes.push(<path key={`${r}-${c}`} d={`M${tri.map(([px, py]) => `${f(px)} ${f(py)}`).join(" L")} Z`} fill={inkFor(r, c)} />);
+    }
+  }
+  let seams = "";
+  for (let c = 1; c < cols; c++) seams += `M${f(x0 + c * size)} ${f(y0)} V${f(y0 + rows * size)} `;
+  for (let r = 1; r < rows; r++) seams += `M${f(x0)} ${f(y0 + r * size)} H${f(x0 + cols * size)} `;
+  shapes.push(<path key="seams" d={seams} stroke={bg} strokeWidth="0.25" strokeDasharray="0.8 0.6" opacity="0.6" fill="none" />);
+  shapes.push(<rect key="stitch" x={f(x0 - 1.4)} y={f(y0 - 1.4)} width={f(cols * size + 2.8)} height={f(rows * size + 2.8)} stroke={bg} strokeWidth="0.3" strokeDasharray="1 0.7" fill="none" opacity="0.7" />);
+  return shapes;
+}
+
+const STYLES = { waves, bauhaus, sun, contours, lighthouse, aurora, ridges, quilt };
 
 function Poster({ art, name, caption = true, className = "", title }) {
   const uid = useId().replace(/:/g, "");

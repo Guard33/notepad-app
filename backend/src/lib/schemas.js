@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { PROVINCES, MAX_QTY_PER_LINE } from "./pricing.js";
+import { STYLES } from "../models/Product.js";
 
 const id = z.string().regex(/^[a-f0-9]{24}$/i, "invalid id");
 
@@ -46,7 +47,7 @@ export const productCreate = z.object({
   description: z.string().trim().max(2000).default(""),
   collectionName: z.string().trim().min(1).max(40),
   art: z.object({
-    style: z.enum(["waves", "bauhaus", "sun", "contours"]),
+    style: z.enum(STYLES),
     seed: z.number().int().min(0).max(2 ** 31),
     palette: z.array(hex).min(3).max(6),
   }),
